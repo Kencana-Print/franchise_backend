@@ -342,7 +342,8 @@ const getPrintData = async (db, nomorKoreksi, userNama) => {
     nomor: rows[0].kor_nomor,
     tanggal: rows[0].kor_tanggal,
     keterangan: rows[0].kor_ket,
-    userNama: userNama,
+    // "Dibuat Oleh" = user yang membuat dokumen (user_create), bukan user yang mencetak
+    userNama: (rows[0].user_create || "").trim() || userNama,
     perusahaanNama: perusahaan.perush_nama,
     perusahaanAlamat: perusahaan.perush_alamat,
     perusahaanTelp: perusahaan.perush_telp,

@@ -99,7 +99,40 @@ const getPrintDataA4 = async (req, res) => {
   }
 };
 
+// Pengaturan untuk form Kasir: hak ganti harga (live dari master) & batas Pundi Amal
+const getPengaturan = async (req, res) => {
+  try {
+    const [gantiHarga, maxPundi] = await Promise.all([
+      kasirService.canChangePrice(req.user.kode),
+      kasirService.getMaxPundi(req.db),
+    ]);
+    res.json({ gantiHarga, maxPundi });
+  } catch (error) {
+    res.status(500).json({ message: "Gagal memuat pengaturan kasir." });
+  }
+};
+
+const getPesanWhatsApp = async (req, res) => {
+  try {
+    res.json(await kasirService.getPesanWhatsApp(req.db, req.params.nomor));
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+};
+
+const getBarcodeLookup = async (req, res) => {
+  try {
+    const data = await kasirService.lookupBarcode(req.db, req.params.barcode);
+    res.json(data);
+  } catch (error) {
+    res.status(404).json({ message: error.message });
+  }
+};
+
 module.exports = {
+  getPesanWhatsApp,
+  getPengaturan,
+  getBarcodeLookup,
   getHeaders,
   getDetails,
   removeInvoice,

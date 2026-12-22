@@ -1,4 +1,10 @@
-const getLaporanStokData = async (db, tanggal, cabang, tampilKosong) => {
+const getLaporanStokData = async (db, tanggal, tampilKosong) => {
+  // Satu database = satu franchise: kode cabang diambil dari data perusahaan database ini,
+  // bukan dari pilihan user.
+  const [perush] = await db.query("SELECT perush_kode FROM tperusahaan LIMIT 1");
+  if (perush.length === 0) throw new Error("Data perusahaan belum diatur.");
+  const cabang = perush[0].perush_kode;
+
   let query = `
     SELECT 
       a.brg_kode AS Kode,

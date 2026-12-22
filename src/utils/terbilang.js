@@ -46,7 +46,8 @@ function terbilangInt(n) {
 function terbilang(nominal) {
   const n = Math.floor(nominal);
 
-  if (n === 0) return "Nol Rupiah";
+  // 0, negatif, atau bukan angka: jangan sampai crash (angka negatif tidak ada namanya di tabel)
+  if (!(n > 0)) return "Nol Rupiah";
 
   return terbilangInt(n) + " Rupiah";
 }

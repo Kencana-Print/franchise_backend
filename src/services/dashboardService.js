@@ -1,8 +1,14 @@
+const { format } = require("date-fns");
+const { getTargetOmset } = require("./perusahaanService");
+
+// Nilai penjualan satu invoice = jumlah item - diskon faktur + biaya kirim
+// (sama dengan Laporan Penjualan, supaya angka dashboard dan laporan cocok).
+
 const getStats = async (db, cabang, tanggal) => {
   // Menghitung total penjualan hari ini dengan join ke detail
   const [sales] = await db.query(
     `SELECT 
-        IFNULL(SUM(d.subtotal - h.inv_disc), 0) as total,
+        IFNULL(SUM(d.subtotal - IFNULL(h.inv_disc, 0) + IFNULL(h.inv_bkrm, 0)), 0) as total,
         COUNT(DISTINCT h.inv_nomor) as count
      FROM tinv_hdr h
      LEFT JOIN (
@@ -14,16 +20,20 @@ const getStats = async (db, cabang, tanggal) => {
     [cabang, tanggal],
   );
 
-  // Ambil jumlah stok menipis (Sisa stok <= 10)
-  const [lowStock] = await db.query(
-    `SELECT COUNT(*) as count FROM (
-       SELECT SUM(mst_stok_in - mst_stok_out) as sisa 
-       FROM tmasterstok 
-       WHERE LEFT(mst_noreferensi, 3) = ? 
-       GROUP BY mst_brg_kode
-       HAVING sisa <= 10
-     ) as s`,
-    [cabang],
+  // Under Stock: jumlah barang+ukuran yang stok aktifnya di bawah batas minimumnya
+  // (tbarang_dtl.brgd_min, diatur di Standar Stok). Barang tanpa batas minimum (0) diabaikan.
+  const [underStock] = await db.query(
+    `SELECT COUNT(*) AS understock FROM (
+       SELECT b.brgd_min,
+              (SELECT IFNULL(SUM(m.mst_stok_in - m.mst_stok_out), 0)
+                 FROM tmasterstok m
+                WHERE m.mst_aktif = 'Y'
+                  AND m.mst_brg_kode = b.brgd_kode
+                  AND b.brgd_ukuran = m.mst_ukuran) AS stk
+         FROM tbarang_dtl b
+        WHERE b.brgd_min <> 0
+     ) x
+     WHERE x.stk < x.brgd_min`,
   );
 
   const [products] = await db.query("SELECT COUNT(*) as count FROM tbarang");
@@ -31,7 +41,7 @@ const getStats = async (db, cabang, tanggal) => {
   return {
     todaySales: parseFloat(sales[0].total),
     todayTransactions: sales[0].count,
-    lowStock: lowStock[0].count,
+    underStock: underStock[0].understock,
     totalProducts: products[0].count,
   };
 };
@@ -49,7 +59,7 @@ const getChartData = async (db, cabang, start, end, groupBy = "day") => {
   const [rows] = await db.query(
     `SELECT 
         DATE_FORMAT(h.inv_tanggal, '${dateFormat}') as tanggal, 
-        IFNULL(SUM(d.subtotal - IFNULL(h.inv_disc, 0)), 0) as total 
+        IFNULL(SUM(d.subtotal - IFNULL(h.inv_disc, 0) + IFNULL(h.inv_bkrm, 0)), 0) as total 
      FROM tinv_hdr h
      LEFT JOIN (
         SELECT invd_inv_nomor, SUM(invd_jumlah * (invd_harga - invd_diskon)) as subtotal
@@ -116,36 +126,22 @@ const getRecentTransactions = async (db, cabang) => {
   return rows;
 };
 
-const getLowStockDetails = async (db, cabang) => {
-  const [rows] = await db.query(
-    `SELECT b.brg_kode as KODE, 
-            TRIM(CONCAT(b.brg_jeniskaos, ' ', b.brg_tipe, ' ', b.brg_lengan, ' ', b.brg_jeniskain, ' ', b.brg_warna)) AS NAMA,
-            SUM(m.mst_stok_in - m.mst_stok_out) as TOTAL,
-            10 as Buffer
-     FROM tbarang b
-     JOIN tmasterstok m ON b.brg_kode = m.mst_brg_kode
-     WHERE LEFT(m.mst_noreferensi, 3) = ?
-     GROUP BY b.brg_kode
-     HAVING TOTAL <= 10
-     ORDER BY TOTAL ASC LIMIT 10`,
-    [cabang],
-  );
-  return rows;
-};
-
 const getSalesTarget = async (db, cabang) => {
   // Contoh: Target statis 150jt, realisasi bulan berjalan
-  const currentMonth = new Date().toISOString().slice(0, 7); // "2026-03"
+  const currentMonth = format(new Date(), "yyyy-MM"); // bulan LOKAL, mis. "2026-12"
   const [rows] = await db.query(
-    `SELECT IFNULL(SUM(invd_jumlah * (invd_harga - invd_diskon)), 0) as nominal
-     FROM tinv_dtl d
-     JOIN tinv_hdr h ON d.invd_inv_nomor = h.inv_nomor
-     WHERE LEFT(h.inv_nomor, 3) = ? AND h.inv_tanggal LIKE ?`,
-    [cabang, `${currentMonth}%`],
+    `SELECT IFNULL(SUM(n.subtotal - IFNULL(h.inv_disc, 0) + IFNULL(h.inv_bkrm, 0)), 0) as nominal
+     FROM tinv_hdr h
+     JOIN (
+        SELECT invd_inv_nomor, SUM(invd_jumlah * (invd_harga - invd_diskon)) as subtotal
+        FROM tinv_dtl GROUP BY invd_inv_nomor
+     ) n ON n.invd_inv_nomor = h.inv_nomor
+     WHERE LEFT(h.inv_nomor, 3) = ? AND DATE_FORMAT(h.inv_tanggal, '%Y-%m') = ?`,
+    [cabang, currentMonth],
   );
   return {
     nominal: parseFloat(rows[0].nominal),
-    target: 150000000, // Bisa diambil dari tabel setting jika ada
+    target: await getTargetOmset(db), // tperusahaan.perush_target (bawaan 150 juta bila kosong)
   };
 };
 
@@ -153,7 +149,6 @@ module.exports = {
   getStats,
   getChartData,
   getRecentTransactions,
-  getLowStockDetails,
   getSalesTarget,
   getPendingActions,
 };

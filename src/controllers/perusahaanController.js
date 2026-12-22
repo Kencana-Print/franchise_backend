@@ -40,7 +40,26 @@ const saveData = async (req, res) => {
   }
 };
 
+const getIdentitas = async (req, res) => {
+  try {
+    res.json(await perusahaanService.getIdentitas(req.db));
+  } catch (error) {
+    console.error("Error getIdentitas:", error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const saveIdentitas = async (req, res) => {
+  try {
+    res.json(await perusahaanService.saveIdentitas(req.db, req.body));
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+};
+
 module.exports = {
   getPerusahaan,
   saveData,
+  getIdentitas,
+  saveIdentitas,
 };

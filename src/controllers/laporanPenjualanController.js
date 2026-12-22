@@ -2,12 +2,12 @@ const laporanPenjualanService = require("../services/laporanPenjualanService");
 
 const getLaporanPenjualan = async (req, res) => {
   try {
-    const { startDate, endDate, cabang, groupBy } = req.query;
+    const { startDate, endDate, groupBy } = req.query;
 
-    if (!startDate || !endDate || !cabang || !groupBy) {
+    if (!startDate || !endDate || !groupBy) {
       return res.status(400).json({
         message:
-          "Parameter startDate, endDate, cabang, dan groupBy wajib diisi.",
+          "Parameter startDate, endDate, dan groupBy wajib diisi.",
       });
     }
 
@@ -16,7 +16,6 @@ const getLaporanPenjualan = async (req, res) => {
       req.db,
       startDate,
       endDate,
-      cabang,
       groupBy,
     );
     res.json(data);

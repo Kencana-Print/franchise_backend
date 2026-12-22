@@ -2,20 +2,17 @@ const laporanStokService = require("../services/laporanStokService");
 
 const getLaporanStok = async (req, res) => {
   try {
-    const { tanggal, cabang, tampilKosong } = req.query;
+    const { tanggal, tampilKosong } = req.query;
 
     // Validasi parameter wajib
-    if (!tanggal || !cabang) {
-      return res
-        .status(400)
-        .json({ message: "Tanggal dan cabang harus diisi" });
+    if (!tanggal) {
+      return res.status(400).json({ message: "Tanggal harus diisi" });
     }
 
     // Panggil service dengan menambahkan req.db
     const data = await laporanStokService.getLaporanStokData(
       req.db,
       tanggal,
-      cabang,
       tampilKosong,
     );
     res.json(data);

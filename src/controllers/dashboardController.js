@@ -1,3 +1,4 @@
+const { format } = require("date-fns");
 const service = require("../services/dashboardService");
 
 const getData = async (req, res) => {
@@ -10,18 +11,19 @@ const getData = async (req, res) => {
       return res.status(404).json({ message: "Setting perusahaan belum ada" });
 
     const cabang = perush[0].perush_kode; // Contoh: "F02"
-    const today = new Date().toISOString().split("T")[0];
+    // Tanggal LOKAL server. toISOString() memakai UTC sehingga dini hari (sebelum ~07:00 WIB)
+    // masih terbaca sebagai hari kemarin.
+    const today = format(new Date(), "yyyy-MM-dd");
 
     // 2. Jalankan query dashboard dengan melempar req.db
-    const [stats, actions, recent, lowStock, target] = await Promise.all([
+    const [stats, actions, recent, target] = await Promise.all([
       service.getStats(req.db, cabang, today),
       service.getPendingActions(req.db, cabang),
       service.getRecentTransactions(req.db, cabang),
-      service.getLowStockDetails(req.db, cabang),
       service.getSalesTarget(req.db, cabang),
     ]);
 
-    res.json({ stats, actions, recent, lowStock, target, cabang });
+    res.json({ stats, actions, recent, target, cabang });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

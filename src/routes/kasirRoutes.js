@@ -35,6 +35,27 @@ router.get(
   kasirController.getPrintDataA4,
 );
 
+// Pengaturan form Kasir: hak ganti harga (users.gantiharga, live dari master) & batas pundi amal
+router.get(
+  "/pengaturan",
+  [verifyToken, injectBranchDb],
+  kasirController.getPengaturan,
+);
+
+// Pesan WhatsApp (isi struk + nomor tujuan inv_hp) untuk tombol "Kirim via WhatsApp"
+router.get(
+  "/wa/:nomor",
+  [verifyToken, injectBranchDb, checkPermission(KASIR_MENU_ID, "view")],
+  kasirController.getPesanWhatsApp,
+);
+
+// Scan barcode di form Kasir (butuh hak Kasir, bukan hak Pembelian)
+router.get(
+  "/lookup/barcode/:barcode",
+  [verifyToken, injectBranchDb, checkPermission(KASIR_MENU_ID, "view")],
+  kasirController.getBarcodeLookup,
+);
+
 // Delete Invoice
 router.delete(
   "/:nomor",

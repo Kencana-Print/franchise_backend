@@ -12,9 +12,8 @@ const fetchHeaders = async (db, startDate, endDate) => {
         SELECT 
             h.bch_nomor AS Nomor,
             DATE_FORMAT(h.bch_tanggal, '%d-%m-%Y') AS Tanggal, 
-            u.user_nama AS Created 
+            h.user_create AS Created /* tabel tuser tidak ada di DB cabang; kode user = nama user */
         FROM tbarcode_hdr h
-        LEFT JOIN tuser u ON u.user_kode = h.user_create
         WHERE h.bch_tanggal BETWEEN ? AND ? 
         ORDER BY h.bch_tanggal, h.bch_nomor
     `;
@@ -86,7 +85,7 @@ const searchBarcodeLookupItems = async (db, term, page, itemsPerPage) => {
         LEFT JOIN (
             SELECT mst_brg_kode, mst_ukuran, SUM(mst_stok_in - mst_stok_out) as saldo
             FROM tmasterstok 
-            WHERE mst_noreferensi LIKE CONCAT(?, '%') 
+            WHERE mst_aktif = 'Y' AND mst_noreferensi LIKE CONCAT(?, '%') 
             GROUP BY mst_brg_kode, mst_ukuran
         ) s ON b.brgd_kode = s.mst_brg_kode AND b.brgd_ukuran = s.mst_ukuran
     `;

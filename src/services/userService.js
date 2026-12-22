@@ -62,7 +62,7 @@ const getMenus = async () => {
  */
 const getUserById = async (cabangId, username) => {
   const [userRows] = await masterPool.query(
-    "SELECT username, role, cabang_id FROM users WHERE username = ? AND cabang_id = ?",
+    "SELECT username, role, cabang_id, gantiharga FROM users WHERE username = ? AND cabang_id = ?",
     [username, cabangId],
   );
 
@@ -90,6 +90,8 @@ const saveUser = async (cabangId, data, isNew) => {
 
   try {
     const { Kode, Nama, Password, Role, hakAkses } = data;
+    // Ganti Harga di Kasir: hanya "Y" atau "N" (default aman = N)
+    const gantiHarga = data.GantiHarga === "Y" ? "Y" : "N";
 
     if (isNew) {
       // 1. Cek duplikasi username
@@ -105,8 +107,8 @@ const saveUser = async (cabangId, data, isNew) => {
 
       // 3. Insert ke tabel Master 'users' dengan password yang sudah di-hash
       await conn.query(
-        "INSERT INTO users (username, password, role, cabang_id) VALUES (?, ?, ?, ?)",
-        [Kode, hashedPassword, Role || "user", cabangId],
+        "INSERT INTO users (username, password, role, cabang_id, gantiharga) VALUES (?, ?, ?, ?, ?)",
+        [Kode, hashedPassword, Role || "user", cabangId, gantiHarga],
       );
     } else {
       // Logika Update
@@ -116,13 +118,13 @@ const saveUser = async (cabangId, data, isNew) => {
         const hashedPassword = await bcrypt.hash(Password, salt);
 
         await conn.query(
-          "UPDATE users SET password = ?, role = ? WHERE username = ? AND cabang_id = ?",
-          [hashedPassword, Role, Kode, cabangId],
+          "UPDATE users SET password = ?, role = ?, gantiharga = ? WHERE username = ? AND cabang_id = ?",
+          [hashedPassword, Role, gantiHarga, Kode, cabangId],
         );
       } else {
         await conn.query(
-          "UPDATE users SET role = ? WHERE username = ? AND cabang_id = ?",
-          [Role, Kode, cabangId],
+          "UPDATE users SET role = ?, gantiharga = ? WHERE username = ? AND cabang_id = ?",
+          [Role, gantiHarga, Kode, cabangId],
         );
       }
     }

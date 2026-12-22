@@ -183,7 +183,14 @@ const generateRekapData = async (db, tanggal, kasir) => {
     SELECT * FROM (
       /* 1. SETORAN KASIR TUNAI */
       SELECT 'SETORAN KASIR TUNAI' AS jenis, h.inv_tanggal AS tgltrf, h.inv_cus_kode AS kdcus, 
-             c.cus_nama AS nmcus, c.cus_alamat AS alamat, h.inv_nomor AS inv, (h.inv_rptunai - IFNULL(h.inv_kembalian, 0)) AS nominal
+             c.cus_nama AS nmcus, c.cus_alamat AS alamat, h.inv_nomor AS inv,
+             /* Sama dengan Delphi (ufrmSetoranKasir): tunai dibatasi total invoice, sehingga uang kembalian
+                tidak ikut tersetor. Kolom inv_kembalian tidak ada di database dan tidak dipakai lagi. */
+             LEAST(
+               h.inv_rptunai,
+               IFNULL((SELECT SUM(dd.invd_jumlah * (dd.invd_harga - dd.invd_diskon)) - h.inv_disc + h.inv_bkrm
+                       FROM tinv_dtl dd WHERE dd.invd_inv_nomor = h.inv_nomor), h.inv_rptunai)
+             ) AS nominal
       FROM tinv_hdr h
       LEFT JOIN tcustomer c ON c.cus_kode = h.inv_cus_kode
       WHERE LEFT(h.inv_nomor, 3) = ? 

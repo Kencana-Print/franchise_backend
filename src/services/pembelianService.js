@@ -1,4 +1,7 @@
-const { externalPool } = require("../config/externalDatabase");
+const {
+  getExternalPool,
+  pesanKoneksi,
+} = require("../config/externalDatabase");
 const { format } = require("date-fns");
 
 /**
@@ -326,7 +329,7 @@ const lookupInvoice = async (db, nomorInvoice) => {
   // Jika tidak ada, baru cek ke DB eksternal
   let externalConnection;
   try {
-    externalConnection = await externalPool.getConnection();
+    externalConnection = await getExternalPool().getConnection();
     const externalQuery = `
             SELECT 
                 h.inv_tanggal, d.invd_kode,
@@ -414,7 +417,11 @@ const lookupInvoice = async (db, nomorInvoice) => {
     return { header, items };
   } catch (error) {
     console.error("Error looking up external invoice:", error);
-    throw new Error(error.message || "Gagal terhubung ke server eksternal.");
+    throw new Error(
+      pesanKoneksi(error) ||
+        error.message ||
+        "Gagal terhubung ke server eksternal.",
+    );
   } finally {
     if (externalConnection) externalConnection.release();
   }

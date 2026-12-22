@@ -1,12 +1,12 @@
 // Hapus baris const { pool } = require("../config/database");
 
-const getLaporanPenjualanData = async (
-  db,
-  startDate,
-  endDate,
-  cabang,
-  groupBy,
-) => {
+const getLaporanPenjualanData = async (db, startDate, endDate, groupBy) => {
+  // Satu database = satu franchise: kode cabang dari data perusahaan database ini,
+  // bukan dari pilihan user.
+  const [perush] = await db.query("SELECT perush_kode FROM tperusahaan LIMIT 1");
+  if (perush.length === 0) throw new Error("Data perusahaan belum diatur.");
+  const cabang = perush[0].perush_kode;
+
   let selectClause = "";
   let groupClause = "";
 
