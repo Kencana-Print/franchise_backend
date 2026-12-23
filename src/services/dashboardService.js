@@ -78,9 +78,9 @@ const getChartData = async (db, cabang, start, end, groupBy = "day") => {
 };
 
 const getPendingActions = async (db, cabang) => {
-  // Menghitung jumlah invoice yang sisa piutangnya > 0
+  // Jumlah invoice + total nominal sisa piutang (sisa > 0), semua periode
   const [piutang] = await db.query(
-    `SELECT COUNT(*) as count FROM (
+    `SELECT COUNT(*) as count, IFNULL(SUM(sisa), 0) as nominal FROM (
        SELECT SUM(d.pd_debet - d.pd_kredit) as sisa
        FROM tpiutang_hdr h
        JOIN tpiutang_dtl d ON h.ph_nomor = d.pd_ph_nomor
@@ -98,6 +98,7 @@ const getPendingActions = async (db, cabang) => {
       icon: "mdi-alert-decagram-outline",
       to: "/transaksi/setoran-pembayaran",
       count: piutang[0].count,
+      nominal: Number(piutang[0].nominal) || 0,
     },
   ];
 };
