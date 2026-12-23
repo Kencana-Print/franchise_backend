@@ -16,14 +16,13 @@ const getData = async (req, res) => {
     const today = format(new Date(), "yyyy-MM-dd");
 
     // 2. Jalankan query dashboard dengan melempar req.db
-    const [stats, actions, recent, target] = await Promise.all([
+    const [stats, actions, target] = await Promise.all([
       service.getStats(req.db, cabang, today),
       service.getPendingActions(req.db, cabang),
-      service.getRecentTransactions(req.db, cabang),
       service.getSalesTarget(req.db, cabang),
     ]);
 
-    res.json({ stats, actions, recent, target, cabang });
+    res.json({ stats, actions, target, cabang });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

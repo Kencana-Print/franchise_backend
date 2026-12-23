@@ -102,30 +102,6 @@ const getPendingActions = async (db, cabang) => {
   ];
 };
 
-const getRecentTransactions = async (db, cabang) => {
-  const [rows] = await db.query(
-    `SELECT h.inv_nomor as id, 
-            c.cus_nama as customer, 
-            DATE_FORMAT(h.date_create, "%H:%i") as time, 
-            IFNULL(d.total, 0) as amount,
-            CASE 
-              WHEN h.inv_rpcard > 0 THEN 'Transfer'
-              WHEN h.inv_rptunai > 0 THEN 'Tunai'
-              ELSE 'Piutang'
-            END as payment_type
-     FROM tinv_hdr h
-     LEFT JOIN tcustomer c ON h.inv_cus_kode = c.cus_kode
-     LEFT JOIN (
-        SELECT invd_inv_nomor, SUM(invd_jumlah * (invd_harga - invd_diskon)) as total
-        FROM tinv_dtl GROUP BY invd_inv_nomor
-     ) d ON h.inv_nomor = d.invd_inv_nomor
-     WHERE LEFT(h.inv_nomor, 3) = ?
-     ORDER BY h.date_create DESC LIMIT 5`,
-    [cabang],
-  );
-  return rows;
-};
-
 const getSalesTarget = async (db, cabang) => {
   // Contoh: Target statis 150jt, realisasi bulan berjalan
   const currentMonth = format(new Date(), "yyyy-MM"); // bulan LOKAL, mis. "2026-12"
@@ -148,7 +124,6 @@ const getSalesTarget = async (db, cabang) => {
 module.exports = {
   getStats,
   getChartData,
-  getRecentTransactions,
   getSalesTarget,
   getPendingActions,
 };
